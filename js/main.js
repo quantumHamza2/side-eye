@@ -1,7 +1,7 @@
 import { createGame, multiplier, LANES } from './engine.js';
 import { createBoard, cleanName } from './board.js';
 import { scene, laneAt, raccoon, cat, W, H } from './draw.js';
-import { demoDecisions } from './demo.js';
+import { demoDecisions, demoPointer, POINTER_MOVE_MS, POINTER_REST_MS, POINTER_RETURN_MS } from './demo.js';
 import { sound } from './sound.js';
 
 const $ = (id) => document.getElementById(id);
@@ -15,7 +15,7 @@ const IDLE = 25000; // an abandoned score screen goes back to the start for the 
 const ATTRACT = 12000;
 
 let mode = 'start'; // start, count, play, demo, end
-let game = null, clock = 0, last = 0, hover = null, pops = [], idleAt = 0, attractAt = 0, demoPlan = null, swallowClick = false;
+let game = null, clock = 0, last = 0, hover = null, pops = [], idleAt = 0, attractAt = 0, demoPlan = null, demoEndAt = 0, swallowClick = false, swallowTimer = 0;
 let letters = [0, 0, 0], saved = false, countLeft = 0;
 
 function fit() {
@@ -36,7 +36,7 @@ function show(next) {
   canvas.classList.toggle('playing', next === 'play' || next === 'count' || next === 'demo');
   canvas.classList.toggle('demo', next === 'demo');
   if (next === 'start') {
-    game = null; demoPlan = null; pops = []; attractAt = performance.now() + ATTRACT;
+    game = null; demoPlan = null; demoEndAt = 0; pops = []; attractAt = performance.now() + ATTRACT;
     list($('top'), 5); $('play').focus({ preventScroll: true });
   }
   idleAt = performance.now() + IDLE;
@@ -65,6 +65,8 @@ function beginDemo() {
   const seed = crypto.getRandomValues(new Uint32Array(1))[0];
   game = createGame(seed);
   demoPlan = demoDecisions(seed, game.waves);
+  const finalAction = demoPlan.at(-1);
+  demoEndAt = finalAction.clickAt === null ? finalAction.leave : finalAction.clickAt + POINTER_REST_MS + POINTER_RETURN_MS;
   pops = []; clock = 0; hover = null;
   show('demo');
 }
@@ -143,10 +145,10 @@ function frame(t) {
   } else if (mode === 'demo') {
     clock += dt;
     const action = demoPlan[game.index];
-    game.hover = action && action.moveAt !== null && clock >= action.moveAt + 180 ? action.lane : null;
+    game.hover = action && action.moveAt !== null && clock >= action.moveAt + POINTER_MOVE_MS ? action.lane : null;
     if (action && action.clickAt !== null && clock >= action.clickAt) reactDemo(game.click(action.lane, action.clickAt));
     if (!game.over) reactDemo(game.step(clock));
-    if (game.over) show('start');
+    if (game.over && clock >= demoEndAt) show('start');
   } else if (mode === 'end' && t > idleAt) show('start');
   pops = pops.filter((p) => clock - p.at < 900);
   const v = view();
@@ -154,7 +156,7 @@ function frame(t) {
   scene(ctx, {
     game, now: clock, hover: mode === 'play' ? hover : mode === 'demo' ? game.hover : null, pops,
     still: still.matches, times: game ? multiplier(game.streak) : 1,
-    demo: mode === 'demo', demoAction: mode === 'demo' ? demoPlan[game.index] : null,
+    demo: mode === 'demo', demoPointer: mode === 'demo' ? demoPointer(demoPlan, clock) : null,
   });
   requestAnimationFrame(frame);
 }
@@ -177,10 +179,14 @@ addEventListener('pointerdown', cancelDemo, true);
 addEventListener('keydown', cancelDemo, true);
 addEventListener('click', (e) => {
   if (mode === 'demo') { cancelDemo(e); return; }
-  if (swallowClick) { e.preventDefault(); e.stopImmediatePropagation(); swallowClick = false; }
+  if (swallowClick) { e.preventDefault(); e.stopImmediatePropagation(); }
 }, true);
-addEventListener('pointerup', () => { if (swallowClick) setTimeout(() => { swallowClick = false; }, 0); }, true);
-addEventListener('pointercancel', () => { swallowClick = false; }, true);
+addEventListener('pointerup', () => {
+  if (!swallowClick) return;
+  clearTimeout(swallowTimer);
+  swallowTimer = setTimeout(() => { swallowClick = false; swallowTimer = 0; }, 400);
+}, true);
+addEventListener('pointercancel', () => { clearTimeout(swallowTimer); swallowClick = false; swallowTimer = 0; }, true);
 
 canvas.addEventListener('pointermove', (e) => { hover = e.pointerType === 'touch' ? null : laneOf(e); });
 canvas.addEventListener('pointerleave', () => { hover = null; });
