@@ -87,7 +87,7 @@ export function cat(c, x, y, s, cross = false) {
 }
 
 export function scene(c, s) {
-  const { game: g, now, hover, pops, still } = s;
+  const { game: g, now, hover, pops, still, demo, demoAction } = s;
   box(c, -400, -300, W + 800, H + 600, 0, C.night);
   // sky
   for (let i = 0; i < 34; i++) blob(c, (i * 379) % W, 20 + ((i * 97) % 290), i % 4 ? 2 : 3.4, i % 4 ? 2 : 3.4, '#8fa0c8');
@@ -155,5 +155,35 @@ export function scene(c, s) {
     const done = Math.min(1, g.index / g.waves.length);
     box(c, W - 404, 208, 360, 16, 8, '#33436e');
     if (done > 0) box(c, W - 404, 208, Math.max(16, 360 * done), 16, 8, C.gold);
+  }
+
+  if (demo) {
+    box(c, W / 2 - 190, 34, 380, 54, 18, C.cream);
+    text(c, 'Demo. Click to play', W / 2, 70, 28, C.ink, 'center');
+
+    const mapPoint = [MAP.x + MAP.w / 2, MAP.y + 145];
+    let cursor = mapPoint;
+    if (demoAction) {
+      const { kind, lane, start, lead, moveAt } = demoAction;
+      if (kind !== 'dark' && moveAt === null) {
+        cursor = onPath(lane, (now - start) / lead);
+      } else if (moveAt !== null && now < moveAt && kind !== 'dark') {
+        cursor = onPath(lane, (now - start) / lead);
+      } else if (moveAt !== null && now >= moveAt) {
+        const from = kind === 'dark' ? mapPoint : onPath(lane, (moveAt - start) / lead);
+        const p = Math.min(1, Math.max(0, (now - moveAt) / 180));
+        const ease = p * p * (3 - 2 * p);
+        cursor = [
+          from[0] + (laneX(lane) - from[0]) * ease,
+          from[1] + (WIN.y + 145 - from[1]) * ease,
+        ];
+      }
+    }
+    c.save();
+    c.lineJoin = 'round'; c.lineWidth = 6; c.strokeStyle = C.ink; c.fillStyle = C.cream;
+    c.beginPath(); c.moveTo(cursor[0], cursor[1]); c.lineTo(cursor[0], cursor[1] + 42);
+    c.lineTo(cursor[0] + 11, cursor[1] + 31); c.lineTo(cursor[0] + 20, cursor[1] + 49);
+    c.lineTo(cursor[0] + 29, cursor[1] + 45); c.lineTo(cursor[0] + 20, cursor[1] + 27);
+    c.lineTo(cursor[0] + 36, cursor[1] + 27); c.closePath(); c.fill(); c.stroke(); c.restore();
   }
 }

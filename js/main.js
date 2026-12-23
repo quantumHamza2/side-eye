@@ -1,6 +1,7 @@
 import { createGame, multiplier, LANES } from './engine.js';
 import { createBoard, cleanName } from './board.js';
 import { scene, laneAt, raccoon, cat, W, H } from './draw.js';
+import { demoDecisions } from './demo.js';
 import { sound } from './sound.js';
 
 const $ = (id) => document.getElementById(id);
@@ -11,9 +12,11 @@ try { store = window.localStorage; } catch { /* private window: scores last unti
 const board = createBoard(store ?? { getItem: () => null, setItem() { throw new Error('no storage'); }, removeItem() {} });
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 const IDLE = 25000; // an abandoned score screen goes back to the start for the next player
+const ATTRACT = 12000;
 
-let mode = 'start'; // start, count, play, end
-let game = null, clock = 0, last = 0, hover = null, pops = [], idleAt = 0, letters = [0, 0, 0], saved = false, countLeft = 0;
+let mode = 'start'; // start, count, play, demo, end
+let game = null, clock = 0, last = 0, hover = null, pops = [], idleAt = 0, attractAt = 0, demoPlan = null, swallowClick = false;
+let letters = [0, 0, 0], saved = false, countLeft = 0;
 
 function fit() {
   const d = Math.min(2, devicePixelRatio || 1);
@@ -30,8 +33,12 @@ function show(next) {
   $('start').hidden = next !== 'start';
   $('end').hidden = next !== 'end';
   $('count').hidden = next !== 'count';
-  canvas.classList.toggle('playing', next === 'play' || next === 'count');
-  if (next === 'start') { game = null; pops = []; list($('top'), 5); $('play').focus({ preventScroll: true }); }
+  canvas.classList.toggle('playing', next === 'play' || next === 'count' || next === 'demo');
+  canvas.classList.toggle('demo', next === 'demo');
+  if (next === 'start') {
+    game = null; demoPlan = null; pops = []; attractAt = performance.now() + ATTRACT;
+    list($('top'), 5); $('play').focus({ preventScroll: true });
+  }
   idleAt = performance.now() + IDLE;
 }
 
@@ -53,6 +60,15 @@ function begin() {
   show('count');
 }
 
+function beginDemo() {
+  if (mode !== 'start' || still.matches) return;
+  const seed = crypto.getRandomValues(new Uint32Array(1))[0];
+  game = createGame(seed);
+  demoPlan = demoDecisions(seed, game.waves);
+  pops = []; clock = 0; hover = null;
+  show('demo');
+}
+
 function react(events) {
   for (const e of events) {
     const lane = e.wave?.lane ?? e.lane ?? null;
@@ -62,6 +78,15 @@ function react(events) {
     if (e.type === 'escaped') { pops.push({ lane, at: clock, text: 'Got away' }); sound.bad(); }
     if (e.type === 'miss') { pops.push({ lane, at: clock, text: 'Nobody there' }); sound.miss(); }
     if (e.type === 'over') finish();
+  }
+}
+
+function reactDemo(events) {
+  for (const e of events) {
+    const lane = e.wave?.lane ?? e.lane ?? null;
+    if (e.type === 'caught') pops.push({ lane, at: clock, text: `+${e.points}`, good: true, who: 'raccoon' });
+    if (e.type === 'catSafe') pops.push({ lane, at: clock, text: 'Good cat +50', good: true });
+    if (e.type === 'escaped') pops.push({ lane, at: clock, text: 'Got away' });
   }
 }
 
@@ -106,6 +131,7 @@ function save() {
 function frame(t) {
   const dt = Math.min(50, t - last); // coming back from a hidden tab resumes the round, it does not skip it
   last = t;
+  if (mode === 'start' && !still.matches && t >= attractAt) beginDemo();
   if (mode === 'count') {
     countLeft -= dt;
     $('count').textContent = countLeft > 1200 ? '3' : countLeft > 600 ? '2' : '1';
@@ -114,11 +140,22 @@ function frame(t) {
     clock += dt;
     game.hover = hover;
     react(game.step(clock));
+  } else if (mode === 'demo') {
+    clock += dt;
+    const action = demoPlan[game.index];
+    game.hover = action && action.moveAt !== null && clock >= action.moveAt + 180 ? action.lane : null;
+    if (action && action.clickAt !== null && clock >= action.clickAt) reactDemo(game.click(action.lane, action.clickAt));
+    if (!game.over) reactDemo(game.step(clock));
+    if (game.over) show('start');
   } else if (mode === 'end' && t > idleAt) show('start');
   pops = pops.filter((p) => clock - p.at < 900);
   const v = view();
   ctx.setTransform(v.k, 0, 0, v.k, v.x, v.y);
-  scene(ctx, { game, now: clock, hover: mode === 'play' ? hover : null, pops, still: still.matches, times: game ? multiplier(game.streak) : 1 });
+  scene(ctx, {
+    game, now: clock, hover: mode === 'play' ? hover : mode === 'demo' ? game.hover : null, pops,
+    still: still.matches, times: game ? multiplier(game.streak) : 1,
+    demo: mode === 'demo', demoAction: mode === 'demo' ? demoPlan[game.index] : null,
+  });
   requestAnimationFrame(frame);
 }
 
@@ -128,6 +165,22 @@ function hit(lane) {
   game.hover = hover;
   react(game.click(lane, now));
 }
+
+function cancelDemo(e) {
+  if (mode !== 'demo') return;
+  if (e.cancelable) e.preventDefault();
+  e.stopImmediatePropagation();
+  swallowClick = e.type === 'pointerdown';
+  show('start');
+}
+addEventListener('pointerdown', cancelDemo, true);
+addEventListener('keydown', cancelDemo, true);
+addEventListener('click', (e) => {
+  if (mode === 'demo') { cancelDemo(e); return; }
+  if (swallowClick) { e.preventDefault(); e.stopImmediatePropagation(); swallowClick = false; }
+}, true);
+addEventListener('pointerup', () => { if (swallowClick) setTimeout(() => { swallowClick = false; }, 0); }, true);
+addEventListener('pointercancel', () => { swallowClick = false; }, true);
 
 canvas.addEventListener('pointermove', (e) => { hover = e.pointerType === 'touch' ? null : laneOf(e); });
 canvas.addEventListener('pointerleave', () => { hover = null; });
@@ -140,12 +193,21 @@ addEventListener('keydown', (e) => {
   if (mode === 'play' && e.key === 'Escape') show('start');
   if (mode === 'start' && e.shiftKey && e.key === 'Delete' && confirm("Clear every score on this computer?")) { board.clear(); list($('top'), 5); }
 });
-for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { idleAt = performance.now() + IDLE; });
+function activity() {
+  idleAt = performance.now() + IDLE;
+  if (mode === 'start') attractAt = performance.now() + ATTRACT;
+}
+for (const type of ['pointerdown', 'keydown', 'click']) addEventListener(type, activity);
+addEventListener('pointermove', () => { if (mode === 'start') attractAt = performance.now() + ATTRACT; });
 $('play').onclick = begin; $('again').onclick = begin; $('skip').onclick = () => show('start'); $('done').onclick = () => show('start'); $('save').onclick = save;
 $('mute').onclick = () => { const on = sound.toggle(); $('mute').textContent = on ? 'Sound on' : 'Sound off'; $('mute').setAttribute('aria-pressed', String(on)); };
 document.querySelectorAll('[data-turn]').forEach((b) => { b.onclick = () => turn(Number(b.dataset.turn), Number(b.dataset.by)); });
 addEventListener('resize', fit);
 addEventListener('storage', () => { if (mode === 'start') list($('top'), 5); });
+still.addEventListener('change', () => {
+  if (still.matches && mode === 'demo') show('start');
+  else if (mode === 'start') attractAt = performance.now() + ATTRACT;
+});
 
 for (const [id, art] of [['pic1', raccoon], ['pic2', cat]]) { const c = $(id).getContext('2d'); c.scale(2, 2); art(c, 60, 62, 0.62); }
 fit(); show('start'); requestAnimationFrame(frame);

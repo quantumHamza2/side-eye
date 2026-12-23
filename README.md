@@ -29,6 +29,7 @@ npm test
 - **Two screens.** Open `board.html` in a second window of the same browser and put it on the other monitor. It shows today's top ten and updates on its own.
 - **No Wi-Fi.** After the first visit the game and the scoreboard work with no connection.
 - **Next player.** A score screen left alone for 25 seconds goes back to the start.
+- **Demo.** After 12 seconds without input, a self-playing round shows the game to passers-by; any input returns to the start.
 - **Fair for a line of people.** Every round has the same visitors, the same speeds and the same length. Only the order and the windows change, so watching the person in front does not help.
 - **Mouse, touch or keys 1 to 5.** Only three letters and a score are kept, on that computer.
 - **Clear the scores.** Shift + Delete on the start screen. The board also starts fresh each day.
