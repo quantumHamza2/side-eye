@@ -53,5 +53,10 @@ npm test
 | `js/draw.js` | All artwork, drawn in code |
 | `js/sound.js` | All sounds, made in code |
 | `js/main.js` | Screens and input |
+| `js/demo.js` | The self-playing demo's decisions and pointer path |
+
+## How it was built
+
+The game was written with Claude Code. The self-playing demo was written with Junie, the coding agent from JetBrains. The full story is in [AI_SHOWCASE.md](AI_SHOWCASE.md).
 
 All artwork, sounds and names are original. MIT licence.
