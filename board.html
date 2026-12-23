@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Side Eye scoreboard</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+<style>
+body { color: var(--cream); display: grid; grid-template-columns: 1fr 1.5fr; gap: 6vw; align-items: center; padding: 5vmin 6vw; height: 100%; }
+h1 { font-size: 13vmin; white-space: nowrap; margin: 2vmin 0 3vmin; } canvas { width: min(32vw, 54vmin); display: block; } p { font-size: 3.4vmin; }
+ol { font-size: 5vmin; color: var(--ink); } ol li, ol li:nth-child(odd) { background: var(--cream); margin-bottom: 1vmin; padding: 1.1vmin 2.4vmin; }
+ol li:first-child { background: var(--gold); }
+@media (max-width: 700px) { body { grid-template-columns: 1fr; overflow: auto; } }
+</style>
+</head>
+<body>
+<div><canvas id="pic" width="600" height="600"></canvas><h1>Side Eye</h1><p id="line"></p></div>
+<ol id="rows"></ol>
+<script type="module">
+import { createBoard } from './js/board.js';
+import { raccoon } from './js/draw.js';
+const c = document.getElementById('pic').getContext('2d'); raccoon(c, 300, 250, 2.6, 1);
+let last = null;
+function draw() {
+  const rows = createBoard(localStorage).today(Date.now()).slice(0, 10);
+  const key = JSON.stringify(rows); if (key === last) return; last = key;
+  document.getElementById('line').textContent = rows.length ? `Beat ${rows[0].score.toLocaleString('en-US')} to take first place today.` : 'No scores yet today. Be the first.';
+  document.getElementById('rows').replaceChildren(...rows.map((r, i) => { const li = document.createElement('li'); for (const t of [String(i + 1), r.name, r.score.toLocaleString('en-US')]) { const s = document.createElement('span'); s.textContent = t; li.append(s); } return li; }));
+}
+draw(); addEventListener('storage', draw); setInterval(draw, 2000);
+</script>
+</body>
+</html>

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Side Eye</title>
+<meta name="description" content="A one-minute booth game about looking at the map before you click.">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="stage" aria-label="Five shop windows and a pipe map"></canvas>
+<div id="count" hidden></div>
+
+<main id="start" class="over">
+  <div class="card none">
+    <div>
+      <h1>Side Eye</h1>
+      <div class="who">
+        <div><canvas id="pic1" width="240" height="240"></canvas><svg viewBox="0 0 30 30" aria-hidden="true"><path d="M15 2 29 27H1z" fill="#e2412e"/></svg>Click the raccoons</div>
+        <div><canvas id="pic2" width="240" height="240"></canvas><svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="14" fill="#1f8f7a"/><circle cx="15" cy="15" r="6" fill="#fff6e3"/></svg>Leave the cats</div>
+      </div>
+      <p>The pipe map, top left, shows who is coming and where. Keep one eye on it.</p>
+      <p style="margin-top:20px"><button id="play" class="go">Play</button></p>
+    </div>
+    <div class="scores"><h2>Best today</h2><ol id="top"></ol></div>
+  </div>
+</main>
+
+<section id="end" class="over" hidden>
+  <div class="card">
+    <div>
+      <div id="place"></div>
+      <div id="score"></div>
+      <dl><div><dt>Raccoons caught</dt><dd id="caught"></dd></div><div><dt>Cats left alone</dt><dd id="cats"></dd></div><div><dt>Longest run</dt><dd id="streak"></dd></div></dl>
+      <p id="verdict"></p>
+    </div>
+    <div>
+      <div id="entry">
+        <h2>Your letters</h2>
+        <div class="letters">
+          <div><button data-turn="0" data-by="1" aria-label="First letter, next">▲</button><output id="l0">A</output><button data-turn="0" data-by="-1" aria-label="First letter, back">▼</button></div>
+          <div><button data-turn="1" data-by="1" aria-label="Second letter, next">▲</button><output id="l1">A</output><button data-turn="1" data-by="-1" aria-label="Second letter, back">▼</button></div>
+          <div><button data-turn="2" data-by="1" aria-label="Third letter, next">▲</button><output id="l2">A</output><button data-turn="2" data-by="-1" aria-label="Third letter, back">▼</button></div>
+        </div>
+        <div class="row"><button id="save" class="go">Save score</button><button id="skip">Skip</button></div>
+        <p id="nameNote" role="status"></p>
+      </div>
+      <div id="final" hidden>
+        <h2>Best today</h2><ol id="after"></ol>
+        <div class="row" style="margin-top:18px"><button id="again" class="go">Play again</button><button id="done">Next player</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+<button id="mute" aria-pressed="true">Sound on</button>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
