@@ -34,8 +34,8 @@ That sounds small, but it can go wrong in many ways. The demo must use the real 
 
 ## What I would tell another developer
 
-Say why, not only what. "People should understand the game from a few metres away" led to better choices than a list of features.
+Say why, not only what. The task began with the empty booth, not with the list of features.
 
-Then watch the result, not just the tests. Every test was green while the pointer was teleporting.
+Then watch the result, not just the tests. Every test passed while the pointer was teleporting.
 
 The history is in this repository: one commit for the game, one for Junie's first version and one for its fixes.
